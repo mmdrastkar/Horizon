@@ -1,0 +1,30 @@
+# Cargo builds and Windows distribution artifacts
+target/
+/dist/
+/Project-Horizon-Windows-x64.zip
+*.exe
+*.pdb
+*.msi
+
+# Local server identity, registration secrets and SQLite state
+horizon-data/
+service.der
+certificate.txt
+*.db*
+*.key
+*.p8
+*.dpapi
+*.pem
+*.sqlite*
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.log
+
+# Local editor and OS state
+.idea/
+.vs/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,5 @@
+# Use rustup's matching MinGW runtime even if another GCC is on PATH.
+[target.x86_64-pc-windows-gnu]
+# New MinGW headers call the 64-bit timespec entry point nanosleep64.
+# On x86_64 the bundled winpthreads exports that ABI as nanosleep.
+rustflags = ["-C", "link-self-contained=yes", "-C", "link-arg=-Wl,-u,nanosleep,--defsym,nanosleep64=nanosleep"]

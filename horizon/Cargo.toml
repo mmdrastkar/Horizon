@@ -1,0 +1,21 @@
+[package]
+name = "horizon"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+tokio.workspace = true
+tokio-rustls.workspace = true
+rustls = { version = "0.23.35", default-features = false, features = ["std", "aws_lc_rs"] }
+aws-lc-rs = { version = "1", features = ["prebuilt-nasm"] }
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs"] }
+base64 = "0.22"
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+hyper = { workspace = true, features = ["client"] }
+hyper-util.workspace = true
+http-body-util.workspace = true
