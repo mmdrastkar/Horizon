@@ -541,11 +541,16 @@ impl Desktop {
             }
             Page::Company => self.company.ui(ui),
             Page::About => {
-                ui.heading(NAME);
-                ui.label("University edition  ·  0.2.1");
+                ui.heading(RichText::new(NAME).size(32.));
+                ui.label(concat!(
+                    "University edition  ·  ",
+                    env!("CARGO_PKG_VERSION")
+                ));
                 ui.label("Attended sessions use one-time invitations and end-to-end TLS 1.3.");
-                ui.separator();
-                ui.heading("Session history");
+                ui.add_space(5.);
+                design::developer_credit(ui);
+                ui.add_space(10.);
+                ui.heading(RichText::new("Session history").size(21.));
                 if self.history.is_empty() {
                     ui.label("No connections during this run.");
                 }

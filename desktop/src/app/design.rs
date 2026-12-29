@@ -101,6 +101,75 @@ pub(super) fn style(ui: &mut Ui) {
     });
 }
 
+pub(super) fn developer_credit(ui: &mut Ui) {
+    let mark = texture(ui, "kyden-studio", || {
+        let logo =
+            eframe::icon_data::from_png_bytes(include_bytes!("../../assets/kyden-studio.png"))
+                .expect("embedded Kyden Studio mark");
+        egui::ColorImage::from_rgba_unmultiplied(
+            [logo.width as usize, logo.height as usize],
+            &logo.rgba,
+        )
+    });
+    let (surface, accent) = if ui.visuals().dark_mode {
+        (Color32::from_rgb(24, 38, 54), MINT)
+    } else {
+        (Color32::WHITE, Color32::from_rgb(0, 106, 102))
+    };
+    let background = ui.painter().add(egui::Shape::Noop);
+    let card = Frame::new().inner_margin(16).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.horizontal(|ui| {
+            ui.add(egui::Image::new((mark.id(), mark.size_vec2() / 3.)).alt_text("Kyden Studio"));
+            ui.add_space(6.);
+            let mut credit = egui::text::LayoutJob::default();
+            credit.append(
+                "Developer\n",
+                0.,
+                egui::TextFormat {
+                    line_height: Some(23.),
+                    ..egui::TextFormat::simple(FontId::proportional(14.), accent)
+                },
+            );
+            credit.append(
+                "Built by Mohammad Rastkar · Kyden Studio",
+                0.,
+                egui::TextFormat::simple(FontId::proportional(17.), ui.visuals().text_color()),
+            );
+            ui.add(egui::Label::new(credit).wrap());
+        });
+    });
+    ui.painter()
+        .set(background, curve::surface(card.response.rect, 30., surface));
+}
+
+#[test]
+fn developer_credit_fits_both_themes() {
+    for theme in [egui::Theme::Dark, egui::Theme::Light] {
+        for width in [540., 960.] {
+            let ctx = egui::Context::default();
+            ctx.set_theme(theme);
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    vec2(width, 410.),
+                )),
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |ctx| {
+                egui::CentralPanel::default()
+                    .frame(Frame::new().inner_margin(26))
+                    .show(ctx, |ui| {
+                        style(ui);
+                        let bounds = ui.available_rect_before_wrap();
+                        developer_credit(ui);
+                        assert!(bounds.contains_rect(ui.min_rect()));
+                    });
+            });
+        }
+    }
+}
+
 pub(super) fn action(ui: &mut Ui, text: &str) -> bool {
     let background = ui.painter().add(egui::Shape::Noop);
     let response = ui

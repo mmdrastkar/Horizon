@@ -4,13 +4,17 @@
 
 ![Horizon home screen](docs/horizon-home.png)
 
-For Windows x64, run **Horizon-Setup-0.2.1-x64.exe** and open **Horizon** from Start. See the [installation guide](docs/INSTALLATION.md) for building the installer and optional server.
+For Windows x64, run **Horizon-Setup-0.2.2-x64.exe** and open **Horizon** from Start. See the [installation guide](docs/INSTALLATION.md) for building the installer and optional server.
 
 Attended support in Rust for a university demonstration. One desktop executable can share a selected screen or join as a viewer. A second, optional executable runs HTTPS organization management and a relay. Direct pairing works with both servers off.
 
 **Verified platform** — 64-bit Windows GNU. Linux and macOS have viewer and view-only host code. Native desktop sessions on those systems still need hands-on validation. Windows supports optional approved control for explicitly selected physical displays. This prototype needs further security and operational review before public deployment.
 
-## What's in 0.2.1
+## What's in 0.2.2
+
+History & about now shows the Kyden Studio developer credit and transparent gold mark. This desktop update keeps the 0.2.1 session protocol and server compatible.
+
+## Upgrading from 0.1
 
 Upgrade **both desktops** before pairing. Session protocol 2 rejects old invitations. Stop the optional server, back up its data folder and update it before using company features.
 
@@ -58,6 +62,10 @@ cargo run --locked --release -p server
 | [Dependencies](docs/DEPENDENCIES.md) | Direct dependency and license inventory |
 | [Roadmap](TASKS.md) | Phase status, limitations and next work |
 | [First milestone](docs/FIRST-MILESTONE.md) | Original local-only walkthrough and historical results |
+
+## Developer
+
+Built by Mohammad Rastkar · Kyden Studio
 
 ## License
 

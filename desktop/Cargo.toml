@@ -1,6 +1,7 @@
 [package]
 name = "desktop"
-version = "0.2.1"
+version = "0.2.2"
+authors = ["Mohammad Rastkar (Kyden Studio)"]
 edition = "2021"
 license = "MIT"
 publish = false
