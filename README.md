@@ -65,7 +65,7 @@ cargo run --locked --release -p server
 
 ## Developer
 
-Built by Mohammad Rastkar · Kyden Studio
+Built by [Mohammad Rastkar](https://github.com/mmdrastkar) · [Kyden Studio](https://www.instagram.com/kydenstudio/)
 
 ## License
 

@@ -122,25 +122,83 @@ pub(super) fn developer_credit(ui: &mut Ui) {
         ui.horizontal(|ui| {
             ui.add(egui::Image::new((mark.id(), mark.size_vec2() / 3.)).alt_text("Kyden Studio"));
             ui.add_space(6.);
-            let mut credit = egui::text::LayoutJob::default();
-            credit.append(
-                "Developer\n",
-                0.,
-                egui::TextFormat {
-                    line_height: Some(23.),
-                    ..egui::TextFormat::simple(FontId::proportional(14.), accent)
-                },
-            );
-            credit.append(
-                "Built by Mohammad Rastkar · Kyden Studio",
-                0.,
-                egui::TextFormat::simple(FontId::proportional(17.), ui.visuals().text_color()),
-            );
-            ui.add(egui::Label::new(credit).wrap());
+            ui.vertical(|ui| {
+                ui.add_space(if ui.available_width() < 335. { 4. } else { 14. });
+                ui.spacing_mut().item_spacing = vec2(0., 5.);
+                ui.label(RichText::new("Developer").size(14.).color(accent));
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing.y = 0.;
+                    ui.visuals_mut().hyperlink_color = ui.visuals().text_color();
+                    let text = |s: &str| RichText::new(s).size(17.);
+                    ui.label(text("Built by "));
+                    ui.hyperlink_to(text("Mohammad Rastkar"), "https://github.com/mmdrastkar");
+                    ui.label(text(" · "));
+                    ui.hyperlink_to(
+                        text("Kyden Studio"),
+                        "https://www.instagram.com/kydenstudio/",
+                    );
+                });
+            });
         });
     });
     ui.painter()
         .set(background, curve::surface(card.response.rect, 30., surface));
+}
+
+#[test]
+fn developer_links_open_the_right_profiles() {
+    use egui::{Event, Modifiers, PointerButton, RawInput};
+    for (name, url) in [
+        ("Mohammad Rastkar", "https://github.com/mmdrastkar"),
+        ("Kyden Studio", "https://www.instagram.com/kydenstudio/"),
+    ] {
+        let ctx = egui::Context::default();
+        let render = |events| {
+            ctx.run(
+                RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        vec2(960., 650.),
+                    )),
+                    events,
+                    ..Default::default()
+                },
+                |ctx| {
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        style(ui);
+                        developer_credit(ui);
+                    });
+                },
+            )
+        };
+        render(vec![]);
+        let frame = render(vec![]);
+        let pos = frame
+            .shapes
+            .iter()
+            .find_map(|shape| match &shape.shape {
+                egui::Shape::Text(t) if t.galley.text() == name => {
+                    // Wrapped inline text includes the preceding labels in its layout width.
+                    Some(t.pos + t.galley.rows[0].rect.center().to_vec2())
+                }
+                _ => None,
+            })
+            .expect("visible developer link");
+        let click = |pressed| Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        render(vec![Event::PointerMoved(pos)]);
+        render(vec![click(true)]);
+        let out = render(vec![click(false)]);
+        assert!(out
+            .platform_output
+            .commands
+            .iter()
+            .any(|cmd| matches!(cmd, egui::OutputCommand::OpenUrl(link) if link.url == url)));
+    }
 }
 
 #[test]
