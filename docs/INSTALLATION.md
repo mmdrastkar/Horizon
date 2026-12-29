@@ -19,7 +19,7 @@ The first build downloads crates. Subsequent builds can use `--offline` after fe
 
 ## Windows installer
 
-For a per-user desktop installation, run Horizon-Setup-0.2.0-x64.exe. Open Horizon from Start. The desktop shortcut is optional. Remove Horizon through Windows Settings under Installed apps. Select the desktop-only installation for normal use. The optional server component also installs HorizonServer.exe and DEPLOYMENT.md beside Horizon.exe. It never starts automatically. Follow the deployment guide and use an account-private data folder outside the install directory. Close Horizon and the server before upgrading. Both endpoints must use protocol 2. Back up the server data folder before the first start, which upgrades the database to version 2. A version 1 server cannot open an upgraded database.
+For a per-user desktop installation, run Horizon-Setup-0.2.1-x64.exe. Open Horizon from Start. The desktop shortcut is optional. Remove Horizon through Windows Settings under Installed apps. Select the desktop-only installation for normal use. The optional server component also installs HorizonServer.exe and DEPLOYMENT.md beside Horizon.exe. It never starts automatically. Follow the deployment guide and use an account-private data folder outside the install directory. Close Horizon and the server before upgrading. Both endpoints must use protocol 2. Back up the server data folder before the first start, which upgrades the database to version 2. A version 1 server cannot open an upgraded database.
 
 To build the installer, use the x64 GNU toolchain above with windres and Inno Setup 6 on PATH. Run `./packaging/build.ps1` in PowerShell. The installer is written to `dist`.
 

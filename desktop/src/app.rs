@@ -542,7 +542,7 @@ impl Desktop {
             Page::Company => self.company.ui(ui),
             Page::About => {
                 ui.heading(NAME);
-                ui.label("University edition  ·  0.2.0");
+                ui.label("University edition  ·  0.2.1");
                 ui.label("Attended sessions use one-time invitations and end-to-end TLS 1.3.");
                 ui.separator();
                 ui.heading("Session history");

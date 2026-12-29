@@ -2,15 +2,15 @@
 
 # Horizon
 
-![Mountain lake at dusk](desktop/assets/dusk.png)
+![Horizon home screen](docs/horizon-home.png)
 
-For Windows x64, run **Horizon-Setup-0.2.0-x64.exe** and open **Horizon** from Start. See the [installation guide](docs/INSTALLATION.md) for building the installer and optional server.
+For Windows x64, run **Horizon-Setup-0.2.1-x64.exe** and open **Horizon** from Start. See the [installation guide](docs/INSTALLATION.md) for building the installer and optional server.
 
 Attended support in Rust for a university demonstration. One desktop executable can share a selected screen or join as a viewer. A second, optional executable runs HTTPS organization management and a relay. Direct pairing works with both servers off.
 
 **Verified platform** — 64-bit Windows GNU. Linux and macOS have viewer and view-only host code. Native desktop sessions on those systems still need hands-on validation. Windows supports optional approved control for explicitly selected physical displays. This prototype needs further security and operational review before public deployment.
 
-## What's in 0.2.0
+## What's in 0.2.1
 
 Upgrade **both desktops** before pairing. Session protocol 2 rejects old invitations. Stop the optional server, back up its data folder and update it before using company features.
 

@@ -8,7 +8,7 @@ Use two trusted endpoints and a clean test desktop. Close private material and t
 
 ## Session tools
 
-Both users need Horizon 0.2.0 and a fresh invitation. After **Allow viewing**, keep the session in view-only mode and open **Session tools**. A new message marks the button. Pausing, granting control or ending the session clears the draft, messages, staged files, outstanding transfers and snapshot permissions. Saved files and the system clipboard persist.
+Both users need Horizon 0.2.1 and a fresh invitation. After **Allow viewing**, keep the session in view-only mode and open **Session tools**. A new message marks the button. Pausing, granting control or ending the session clears the draft, messages, staged files, outstanding transfers and snapshot permissions. Saved files and the system clipboard persist.
 
 1. Type a message and choose **Send chat**. Each side keeps up to 50 messages for the current view-only session. Text is limited to 1,800 UTF-8 bytes per message.
 2. For clipboard text, paste into the draft, review it and select **Share text**. The peer can choose **Copy to clipboard**. Horizon never monitors the clipboard. Avoid secrets and avoid pasting untrusted text into a command prompt.

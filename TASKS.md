@@ -2,7 +2,7 @@
 
 The intake workspace contained a functioning Windows local preview. The original walkthrough remains in [the first milestone record](docs/FIRST-MILESTONE.md). The expanded implementation is a Windows demo with local infrastructure. See the [test report](docs/TESTING.md) and [measurement report](docs/PERFORMANCE.md) for evidence.
 
-## 0.2.0 scope
+## 0.2.1 scope
 
 Session chat, opt-in text exchange, approved file delivery, JPEG snapshots, local Wake-on-LAN, read-only Windows reports, role changes, device moves and managed sharing policy are implemented. See [user guide](docs/USER-GUIDE.md#session-tools).
 

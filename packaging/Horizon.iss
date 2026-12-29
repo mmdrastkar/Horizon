@@ -1,7 +1,7 @@
 [Setup]
 AppId={{52BBA2CF-2497-40F2-BAC0-E0535BC89173}
 AppName=Horizon
-AppVersion=0.2.0
+AppVersion=0.2.1
 AppPublisher=Horizon
 DefaultDirName={localappdata}\Programs\Horizon
 PrivilegesRequired=lowest
@@ -12,10 +12,10 @@ WizardStyle=modern
 Compression=lzma2
 SolidCompression=yes
 OutputDir=..\dist
-OutputBaseFilename=Horizon-Setup-0.2.0-x64
+OutputBaseFilename=Horizon-Setup-0.2.1-x64
 SetupIconFile=..\desktop\assets\horizon.ico
 UninstallDisplayIcon={app}\Horizon.exe
-VersionInfoVersion=0.2.0.0
+VersionInfoVersion=0.2.1.0
 CloseApplications=no
 
 [Types]

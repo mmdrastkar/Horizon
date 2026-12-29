@@ -1,8 +1,8 @@
 # Verification record
 
-## Horizon 0.2.0
+## Horizon 0.2.1
 
-On Windows x64 GNU, `cargo test --workspace --release --locked --offline` passed 30 tests (8 desktop, 13 core and 9 server). Formatting and Clippy with warnings denied passed. Tests include session panel rendering, bounded local reports and file saves, Wake-on-LAN packet construction, JPEG snapshot decoding, malformed chunks, explicit acceptance, managed sharing restrictions, schema migration, role changes, device moves, and a real loopback TLS relay transfer of 65,537 synthetic bytes. The VNC tests use an in-process protocol peer to check approval, rejection of insecure negotiation, ignored pointer events and raw region output. No independent VNC client was tested.
+On Windows x64 GNU, `cargo test --workspace --release --locked --offline` passed 31 tests (9 desktop, 13 core and 9 server). Formatting and Clippy with warnings denied passed. Tests include panorama seam regression, session panel rendering, bounded local reports and file saves, Wake-on-LAN packet construction, JPEG snapshot decoding, malformed chunks, explicit acceptance, managed sharing restrictions, schema migration, role changes, device moves, and a real loopback TLS relay transfer of 65,537 synthetic bytes. The VNC tests use an in-process protocol peer to check approval, rejection of insecure negotiation, ignored pointer events and raw region output. No independent VNC client was tested.
 
 The four-pair loopback lab delivered 240 synthetic frames over six seconds with four clean completions and zero relay errors. This is a short local test. Physical wake, WAN operation, third-party viewer compatibility, and two-person use of the new session controls still need independent trials.
 

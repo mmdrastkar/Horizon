@@ -4,20 +4,59 @@ use egui::{vec2, Align, FontId, Frame, Layout, Stroke, TextStyle};
 const MINT: Color32 = Color32::from_rgb(130, 223, 208);
 const INK: Color32 = Color32::from_rgb(13, 32, 48);
 
-fn texture(ui: &Ui, name: &'static str, data: &[u8]) -> TextureHandle {
+// The 2400px panorama includes a vertical separator at source x=1700.
+// Upload the adjoining spans as one continuous texture so linear sampling
+// cannot blend in that separator at fractional window scales.
+fn panorama_pixels() -> egui::ColorImage {
+    const WIDTH: usize = 2400;
+    const SEPARATOR: usize = 1700;
+    let art = eframe::icon_data::from_png_bytes(include_bytes!("../../assets/dusk.png"))
+        .expect("embedded panorama");
+    assert_eq!(art.width as usize, WIDTH);
+    let height = art.height as usize;
+    let mut pixels = Vec::with_capacity((WIDTH - 1) * height);
+    for row in art.rgba.as_chunks::<{ WIDTH * 4 }>().0 {
+        for span in [&row[..SEPARATOR * 4], &row[(SEPARATOR + 1) * 4..]] {
+            pixels.extend(
+                span.as_chunks::<4>()
+                    .0
+                    .iter()
+                    .map(|&[r, g, b, a]| Color32::from_rgba_unmultiplied(r, g, b, a)),
+            );
+        }
+    }
+    egui::ColorImage {
+        size: [WIDTH - 1, height],
+        pixels,
+    }
+}
+
+fn texture(ui: &Ui, name: &'static str, load: impl FnOnce() -> egui::ColorImage) -> TextureHandle {
     ui.ctx()
         .data(|storage| storage.get_temp(egui::Id::new(name)))
         .unwrap_or_else(|| {
-            let icon = eframe::icon_data::from_png_bytes(data).expect("embedded artwork");
-            let pixels = egui::ColorImage::from_rgba_unmultiplied(
-                [icon.width as usize, icon.height as usize],
-                &icon.rgba,
-            );
+            let pixels = load();
             let image = ui.ctx().load_texture(name, pixels, TextureOptions::LINEAR);
             ui.ctx()
                 .data_mut(|storage| storage.insert_temp(egui::Id::new(name), image.clone()));
             image
         })
+}
+
+#[test]
+fn panorama_has_no_vertical_separator() {
+    let pixels = panorama_pixels();
+    assert_eq!(pixels.size, [2399, 560]);
+    assert_eq!(pixels.pixels.len(), 2399 * 560);
+    let matching = pixels
+        .pixels
+        .as_chunks::<2399>()
+        .0
+        .iter()
+        .filter(|row| row[1699] == row[1700])
+        .count();
+    // A few rows cross a mountain edge or a highlight on the lake.
+    assert!(matching >= 500, "only {matching} matching rows");
 }
 
 pub(super) fn style(ui: &mut Ui) {
@@ -84,11 +123,15 @@ pub(super) fn action(ui: &mut Ui, text: &str) -> bool {
 }
 impl Desktop {
     pub(super) fn navigation(&mut self, ui: &mut Ui) {
-        let logo = texture(
-            ui,
-            "horizon-mark",
-            include_bytes!("../../assets/horizon.png"),
-        );
+        let logo = texture(ui, "horizon-mark", || {
+            let icon =
+                eframe::icon_data::from_png_bytes(include_bytes!("../../assets/horizon.png"))
+                    .expect("embedded logo");
+            egui::ColorImage::from_rgba_unmultiplied(
+                [icon.width as usize, icon.height as usize],
+                &icon.rgba,
+            )
+        });
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = 7.;
             ui.image((logo.id(), vec2(38., 38.)));
@@ -113,7 +156,7 @@ impl Desktop {
     }
 
     pub(super) fn home(&mut self, ui: &mut Ui) {
-        let art = texture(ui, "horizon-dusk", include_bytes!("../../assets/dusk.png"));
+        let art = texture(ui, "horizon-dusk", panorama_pixels);
         let width = ui.available_width();
         let height = (width * 0.235).clamp(136., 265.);
         let (banner, _) = ui.allocate_exact_size(vec2(width, height), egui::Sense::hover());
