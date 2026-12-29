@@ -4,7 +4,7 @@
 
 ![Mountain lake at dusk](desktop/assets/dusk.png)
 
-For Windows x64, run **Horizon-Setup-0.1.0-x64.exe** and open **Horizon** from Start. See the [installation guide](docs/INSTALLATION.md) for building the installer and optional server.
+For Windows x64, run **Horizon-Setup-0.2.0-x64.exe** and open **Horizon** from Start. See the [installation guide](docs/INSTALLATION.md) for building the installer and optional server.
 
 Attended support in Rust for a university demonstration. One desktop executable can share a selected screen or join as a viewer. A second, optional executable runs HTTPS organization management and a relay. Direct pairing works with both servers off.
 

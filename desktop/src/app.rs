@@ -1,6 +1,8 @@
 mod controls;
 mod curve;
 mod design;
+mod tools;
+mod wake;
 use design::action;
 
 use crate::capture::Session;
@@ -43,6 +45,8 @@ pub struct Desktop {
     gate: Gate,
     controller: Controller,
     company: Management,
+    tools: tools::Tools,
+    wake: wake::Wake,
     profile: Profile,
     address: String,
     relay: bool,
@@ -80,6 +84,8 @@ impl Default for Desktop {
             gate: Gate::default(),
             controller: Controller::default(),
             company: Management::default(),
+            tools: Default::default(),
+            wake: Default::default(),
             profile: Profile::BALANCED,
             address: "127.0.0.1:7420".into(),
             relay: false,
@@ -140,6 +146,7 @@ impl Desktop {
         if self.fullscreen {
             self.toggle_fullscreen(ctx);
         }
+        self.tools = Default::default();
         self.capture = None;
         self.latest = None;
         #[cfg(windows)]
@@ -293,8 +300,10 @@ impl Desktop {
                     local,
                     security,
                     technician,
+                    sharing,
                     control,
                 } => {
+                    self.tools.sharing = sharing;
                     self.security = format!("This device  {local}\n{security}");
                     self.peer = match technician {
                         Some(name) => format!("Verified technician {name}  ·  {fingerprint}"),
@@ -309,17 +318,25 @@ impl Desktop {
                     break;
                 }
                 Event::Control(message) => match message {
-                    Message::Display { control, .. } => self.control_allowed = control,
+                    Message::Tool(tool) => self.incoming_tool(ctx, tool),
+                    Message::Display {
+                        control, sharing, ..
+                    } => {
+                        self.control_allowed = control;
+                        self.tools.sharing = sharing;
+                    }
                     Message::View => {
                         self.gate.state = State::ViewOnly;
                         self.viewer_epoch = 0;
                     }
                     Message::Grant { epoch } => {
+                        self.tools.reset();
                         self.gate.state = State::ControlApproved;
                         self.viewer_epoch = epoch;
                         self.gate.requested = false;
                     }
                     Message::Pause => {
+                        self.tools.reset();
                         self.gate.state = State::Paused;
                         self.viewer_epoch = 0;
                         self.preview = None;
@@ -468,6 +485,8 @@ impl Desktop {
                 ui.heading("Settings");
                 ui.checkbox(&mut self.dark, "Dark theme");
                 ui.separator();
+                self.wake.ui(ui);
+                ui.separator();
                 ui.heading("Screen quality");
                 ui.horizontal_wrapped(|ui| {
                     for (label, p) in [
@@ -495,7 +514,7 @@ impl Desktop {
             Page::Company => self.company.ui(ui),
             Page::About => {
                 ui.heading(NAME);
-                ui.label("University edition  ·  0.1.0");
+                ui.label("University edition  ·  0.2.0");
                 ui.label("Attended sessions use one-time invitations and end-to-end TLS 1.3.");
                 ui.separator();
                 ui.heading("Session history");
@@ -604,6 +623,7 @@ impl Desktop {
                     if self.gate.requested {
                         ui.strong("Allow mouse and keyboard access to this desktop?");
                         if action(ui, "Allow control") {
+                            self.tools.reset();
                             let m = self.gate.grant().unwrap();
                             self.send(ctx, m);
                         }
@@ -629,6 +649,9 @@ impl Desktop {
                 self.send(ctx, Message::AskControl);
             }
         }
+        if self.gate.state == State::ViewOnly {
+            self.tool_panel(ui, ctx);
+        }
         ui.horizontal_wrapped(|ui| {
             if let Some(capture) = &self.capture {
                 ui.label(format!(
@@ -652,7 +675,10 @@ impl Desktop {
                 ));
             }
         });
-        let (rect, _) = ui.allocate_exact_size(ui.available_size(), egui::Sense::hover());
+        let (rect, _) = ui.allocate_exact_size(
+            ui.available_size().max(egui::Vec2::ZERO),
+            egui::Sense::hover(),
+        );
         ui.painter()
             .rect_filled(rect, 6.0, Color32::from_rgb(5, 13, 25));
         if let Some(texture) = &self.preview {
@@ -678,6 +704,7 @@ impl Desktop {
         self.controller.clear();
         if let Some(link) = &self.link {
             if pause {
+                self.tools.reset();
                 self.latest = link.source.send_replace(None).map(|(p, _)| p);
             }
         }

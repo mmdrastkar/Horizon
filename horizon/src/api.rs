@@ -15,6 +15,12 @@ pub struct Service {
 }
 impl Service {
     pub async fn call(&self, body: Value) -> Result<Value> {
+        self.request(Some(body)).await
+    }
+    pub async fn health(&self) -> Result<Value> {
+        self.request(None).await
+    }
+    async fn request(&self, body: Option<Value>) -> Result<Value> {
         timeout(Duration::from_secs(7), async {
             let socket = TcpStream::connect(&self.address).await?;
             let pin = decode(&self.certificate)?;
@@ -26,11 +32,17 @@ impl Service {
             tokio::spawn(async move {
                 let _ = timeout(Duration::from_secs(8), connection).await;
             });
-            let req = Request::post("/v1/manage")
-                .header("host", "horizon.invalid")
-                .header("content-type", "application/json")
-                .header("authorization", format!("Bearer {}", self.credential))
-                .body(Full::new(Bytes::from(serde_json::to_vec(&body)?)))?;
+            let req = if let Some(body) = body {
+                Request::post("/v1/manage")
+                    .header("host", "horizon.invalid")
+                    .header("content-type", "application/json")
+                    .header("authorization", format!("Bearer {}", self.credential))
+                    .body(Full::new(Bytes::from(serde_json::to_vec(&body)?)))?
+            } else {
+                Request::get("/health")
+                    .header("host", "horizon.invalid")
+                    .body(Full::new(Bytes::new()))?
+            };
             let response = client.send_request(req).await?;
             let status = response.status();
             let data = Limited::new(response.into_body(), 256 * 1024)

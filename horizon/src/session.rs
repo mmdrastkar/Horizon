@@ -30,6 +30,7 @@ pub enum Event {
         local: String,
         security: String,
         technician: Option<String>,
+        sharing: bool,
         control: bool,
     },
     Control(Message),
@@ -145,6 +146,7 @@ impl Worker {
         let mut session = None;
         let mut technician = None;
         let mut control = config.input_available;
+        let mut sharing = host;
         let hybrid = connection.hybrid;
         if host {
             if let Some(api) = &company {
@@ -154,6 +156,7 @@ impl Worker {
                     "company requires hybrid key exchange"
                 );
                 control &= v["control"] == true;
+                sharing = v["sharing"] == true;
                 technician = Some(
                     v["technician"]
                         .as_str()
@@ -174,12 +177,13 @@ impl Worker {
                 local: connection.local.clone(),
                 security: connection.details.clone(),
                 technician,
+                sharing,
                 control,
             })
             .await?;
         let result = timeout(
             SESSION_TIME,
-            self.stream(connection, host, session, hybrid, control),
+            self.stream(connection, host, session, hybrid, control, sharing),
         )
         .await;
         self.disconnected.store(true, Ordering::Release);
@@ -198,6 +202,7 @@ impl Worker {
         company: Option<(&Service, i64)>,
         hybrid: bool,
         control: bool,
+        mut sharing: bool,
     ) -> Result<()> {
         let (mut reader, mut writer) = tokio::io::split(connection.io);
         let mut decoder = Decoder::default();
@@ -230,7 +235,11 @@ impl Worker {
             };
             let outgoing = match next {
                 Next::Local(msg) => {
-                    if host {
+                    if let Message::Tool(tool) = &msg {
+                        if !allowed || granted.is_some() || !tool.permitted(host, sharing) {
+                            continue;
+                        }
+                    } else if host {
                         match msg {
                             Message::View => {
                                 ensure!(!allowed, "view already active");
@@ -287,7 +296,8 @@ impl Worker {
                             let policy = api.call(json!({"action":"check","session":id})).await?;
                             ensure!(
                                 (hybrid || policy["hybrid"] == false)
-                                    && (!control || policy["control"] == true),
+                                    && (!control || policy["control"] == true)
+                                    && (!sharing || policy["sharing"] == true),
                                 "company policy changed"
                             );
                             last_check = Instant::now();
@@ -327,6 +337,14 @@ impl Worker {
                             self.remote.send_replace(Some(Arc::new(image.clone())));
                             None
                         }
+                        Message::Tool(ref tool) => {
+                            if allowed && granted.is_none() && tool.permitted(!host, sharing) {
+                                self.events
+                                    .try_send(Event::Control(msg))
+                                    .map_err(|_| anyhow::anyhow!("session tools backlog"))?;
+                            }
+                            None
+                        }
                         Message::AskControl if host => {
                             if allowed && !requested && granted.is_none() {
                                 requested = true;
@@ -357,17 +375,25 @@ impl Worker {
                                     allowed = true;
                                     approved = true;
                                 }
+                                Message::Display {
+                                    sharing: enabled, ..
+                                } => sharing = enabled,
                                 Message::Grant { epoch } => {
+                                    granted = Some(epoch);
                                     ensure!(
                                         requested && allowed && epoch > 0,
                                         "unsolicited control grant"
                                     );
                                     requested = false;
                                 }
-                                Message::Revoke => requested = false,
+                                Message::Revoke => {
+                                    requested = false;
+                                    granted = None;
+                                }
                                 Message::Pause => {
                                     requested = false;
                                     allowed = false;
+                                    granted = None;
                                     decoder.clear_canvas();
                                     self.remote.send_replace(None);
                                 }
@@ -400,6 +426,7 @@ impl Worker {
                                     width: h.width,
                                     height: h.height,
                                     control,
+                                    sharing,
                                 },
                             )
                             .await?;

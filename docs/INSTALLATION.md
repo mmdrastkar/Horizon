@@ -19,7 +19,7 @@ The first build downloads crates. Subsequent builds can use `--offline` after fe
 
 ## Windows installer
 
-For a per-user desktop installation, run Horizon-Setup-0.1.0-x64.exe. Open Horizon from Start. The desktop shortcut is optional. Remove Horizon through Windows Settings under Installed apps. The server is a separate build.
+For a per-user desktop installation, run Horizon-Setup-0.2.0-x64.exe. Open Horizon from Start. The desktop shortcut is optional. Remove Horizon through Windows Settings under Installed apps. The server is a separate build.
 
 To build the installer, use the x64 GNU toolchain above with windres and Inno Setup 6 on PATH. Run `./packaging/build.ps1` in PowerShell. The installer is written to `dist`.
 

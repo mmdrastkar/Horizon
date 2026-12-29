@@ -59,6 +59,25 @@ pub fn milliseconds() -> u64 {
         .as_millis() as u64
 }
 impl Pixels {
+    pub fn snapshot(&self) -> Result<Vec<u8>> {
+        ensure!(
+            self.width > 0
+                && self.height > 0
+                && self.width <= MAX_SIDE
+                && self.height <= MAX_SIDE
+                && self.width * self.height <= MAX_PIXELS
+                && self.rgb.len() == (self.width * self.height * 3) as usize,
+            "invalid snapshot"
+        );
+        let mut bytes = Vec::new();
+        JpegEncoder::new_with_quality(&mut bytes, 95).encode(
+            &self.rgb,
+            self.width,
+            self.height,
+            ExtendedColorType::Rgb8,
+        )?;
+        Ok(bytes)
+    }
     pub fn scale(
         width: usize,
         height: usize,
@@ -323,6 +342,12 @@ mod tests {
         assert!(h.validate().is_err());
         h.width = u32::MAX;
         assert!(h.validate().is_err());
+    }
+    #[test]
+    fn snapshot_can_be_decoded() {
+        let pixels = Pixels::scale(48, 24, Profile::BALANCED, |_| [40, 60, 80]);
+        let image = image::load_from_memory(&pixels.snapshot().unwrap()).unwrap();
+        assert_eq!((image.width(), image.height()), (48, 24));
     }
     #[test]
     fn scale_and_patch_roundtrip() -> Result<()> {

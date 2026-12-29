@@ -3,8 +3,9 @@ use anyhow::{bail, ensure, Result};
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
-pub const VERSION: u8 = 1;
+pub const VERSION: u8 = 2;
 pub const MAX_CONTROL: usize = 4096;
+const MAX_RECORD: usize = 34 * 1024;
 pub const MAGIC: [u8; 3] = *b"HZN";
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -42,6 +43,7 @@ pub enum Message {
         width: u32,
         height: u32,
         control: bool,
+        sharing: bool,
     },
     View,
     AskControl,
@@ -54,6 +56,7 @@ pub enum Message {
         epoch: u64,
         event: Input,
     },
+    Tool(crate::tools::Tool),
     Frame(Header),
     Ping(u64),
     Pong(u64),
@@ -68,6 +71,7 @@ impl Message {
                 secret.len() == 43 && ticket.len() <= 64,
                 "bad pairing format"
             ),
+            Self::Tool(tool) => tool.validate()?,
             Self::Frame(h) => h.validate()?,
             Self::Input { event, .. } => ensure!(event.valid(), "invalid input"),
             Self::Display { width, height, .. } => ensure!(
@@ -80,10 +84,17 @@ impl Message {
         Ok(())
     }
 }
+fn limit(msg: &Message) -> usize {
+    if matches!(msg, Message::Tool(crate::tools::Tool::Data { .. })) {
+        MAX_RECORD
+    } else {
+        MAX_CONTROL
+    }
+}
 pub async fn send(w: &mut (impl AsyncWrite + Unpin), msg: &Message) -> Result<()> {
     msg.validate()?;
     let data = serde_json::to_vec(msg)?;
-    ensure!(data.len() <= MAX_CONTROL, "message too large");
+    ensure!(data.len() <= limit(msg), "message too large");
     w.write_all(&MAGIC).await?;
     w.write_u8(VERSION).await?;
     w.write_u32(data.len() as u32).await?;
@@ -99,10 +110,11 @@ pub async fn read(r: &mut (impl AsyncRead + Unpin)) -> Result<Message> {
         "incompatible Horizon protocol"
     );
     let len = r.read_u32().await? as usize;
-    ensure!((1..=MAX_CONTROL).contains(&len), "invalid message length");
+    ensure!((1..=MAX_RECORD).contains(&len), "invalid message length");
     let mut data = vec![0; len];
     r.read_exact(&mut data).await?;
     let msg: Message = serde_json::from_slice(&data)?;
+    ensure!(len <= limit(&msg), "oversized control message");
     msg.validate()?;
     Ok(msg)
 }
@@ -124,10 +136,10 @@ mod tests {
     #[tokio::test]
     async fn rejects_bad_data() {
         for raw in [
-            b"HZN\x02\0\0\0\x05\"End\"".as_slice(),
-            b"HZN\x01\xff\xff\xff\xff",
-            b"HZN\x01\0\0\0\x02[]",
-            b"HZN\x01\0\0\0\x04a",
+            b"HZN\x01\0\0\0\x05\"End\"".as_slice(),
+            b"HZN\x02\xff\xff\xff\xff",
+            b"HZN\x02\0\0\0\x02[]",
+            b"HZN\x02\0\0\0\x04a",
         ] {
             assert!(read(&mut &raw[..]).await.is_err());
         }

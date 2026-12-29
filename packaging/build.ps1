@@ -15,7 +15,7 @@ try {
     $compiler = if (Test-Path 'target/inno/ISCC.exe') { 'target/inno/ISCC.exe' } else { 'ISCC.exe' }
     & $compiler /Q packaging/Horizon.iss
     if ($LASTEXITCODE) { throw 'Installer packaging failed' }
-    Get-FileHash dist/Horizon-Setup-0.1.0-x64.exe
+    Get-FileHash dist/Horizon-Setup-0.2.0-x64.exe
 } finally {
     $env:CARGO_ENCODED_RUSTFLAGS = $oldFlags
     Pop-Location

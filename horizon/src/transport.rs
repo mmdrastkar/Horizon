@@ -78,7 +78,7 @@ impl Offer {
         };
         let address = listener.as_ref().map(|s| s.local_addr()).transpose()?;
         let invitation = format!(
-            "H1.{}.{}.{}.{}",
+            "H2.{}.{}.{}.{}",
             milliseconds() + PAIR_TIME.as_millis() as u64,
             slot,
             secret,
@@ -182,7 +182,7 @@ pub async fn connect(
     ensure!(invitation.len() <= 4096, "invitation too long");
     let parts: Vec<_> = invitation.trim().split('.').collect();
     ensure!(
-        parts.len() == 5 && parts[0] == "H1" && parts[3].len() == 43,
+        parts.len() == 5 && parts[0] == "H2" && parts[3].len() == 43,
         "invalid invitation"
     );
     ensure!(

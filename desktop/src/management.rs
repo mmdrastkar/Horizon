@@ -14,6 +14,7 @@ pub struct Management {
     member: i64,
     hybrid: bool,
     control: bool,
+    sharing: bool,
     action: String,
     pending: Option<oneshot::Receiver<Result<Value, String>>>,
     response: Value,
@@ -34,6 +35,7 @@ impl Default for Management {
             member: 1,
             hybrid: true,
             control: false,
+            sharing: false,
             action: "devices".into(),
             pending: None,
             response: Value::Null,
@@ -77,6 +79,8 @@ impl Management {
         ui.add_space(10.0);
         ui.horizontal_wrapped(|ui| {
             for action in [
+                "health",
+                "profile",
                 "devices",
                 "members",
                 "groups",
@@ -96,6 +100,8 @@ impl Management {
                 .selected_text(&self.action)
                 .show_ui(ui, |ui| {
                     for action in [
+                        "change_role",
+                        "move_device",
                         "register",
                         "member",
                         "group",
@@ -117,7 +123,12 @@ impl Management {
             if matches!(action, "register" | "member" | "group" | "enroll") {
                 field(ui, "Name", &mut self.name, false);
             }
-            if action == "member" {
+            if matches!(action, "change_role" | "move_device") {
+                ui.label(
+                    "This ends affected sessions. A role change also clears group assignments.",
+                );
+            }
+            if matches!(action, "member" | "change_role") {
                 egui::ComboBox::from_label("Role")
                     .selected_text(&self.role)
                     .show_ui(ui, |ui| {
@@ -126,13 +137,13 @@ impl Management {
                         }
                     });
             }
-            if matches!(action, "assign" | "unassign" | "invite") {
+            if matches!(action, "assign" | "unassign" | "invite" | "move_device") {
                 ui.horizontal(|ui| {
                     ui.label("Group ID");
                     ui.add(egui::DragValue::new(&mut self.group).range(1..=i64::MAX));
                 });
             }
-            if matches!(action, "assign" | "unassign" | "revoke") {
+            if matches!(action, "assign" | "unassign" | "revoke" | "change_role") {
                 ui.horizontal(|ui| {
                     ui.label("Member ID");
                     ui.add(egui::DragValue::new(&mut self.member).range(1..=i64::MAX));
@@ -141,6 +152,10 @@ impl Management {
             if action == "set_policy" {
                 ui.checkbox(&mut self.hybrid, "Require hybrid key exchange");
                 ui.checkbox(&mut self.control, "Permit local control approval");
+                ui.checkbox(
+                    &mut self.sharing,
+                    "Permit files, clipboard text and snapshots",
+                );
             }
             if ui
                 .add_enabled(
@@ -230,9 +245,14 @@ impl Management {
         self.pending = Some(rx);
         let api = self.api.clone();
         let request = json!({"action":self.action,"organization":self.organization,"name":self.name,"role":self.role,
-            "member":self.member,"group":self.group,"device":self.device,"hybrid":self.hybrid,"control":self.control});
+            "member":self.member,"group":self.group,"device":self.device,"hybrid":self.hybrid,"control":self.control,"sharing":self.sharing});
         tokio::spawn(async move {
-            let _ = tx.send(api.call(request).await.map_err(|e| format!("{e:#}")));
+            let response = if request["action"] == "health" {
+                api.health().await
+            } else {
+                api.call(request).await
+            };
+            let _ = tx.send(response.map_err(|e| format!("{e:#}")));
         });
     }
 }

@@ -3,10 +3,44 @@ use horizon::{
     api::Service,
     protocol::Message,
     session::{Config, Event, Link},
+    tools::{Incoming, Outgoing, Tool},
     transport::Route,
     video::{Pixels, Profile},
 };
 use tokio::sync::oneshot;
+
+async fn exchange(from: &mut Link, to: &mut Link, tool: Tool) -> Result<Tool> {
+    from.commands.send(Message::Tool(tool.clone())).await?;
+    let Some(Event::Control(Message::Tool(received))) =
+        timeout(HANDSHAKE, to.events.recv()).await?
+    else {
+        panic!("expected tool")
+    };
+    assert_eq!(received, tool);
+    Ok(received)
+}
+
+#[test]
+fn upgrades_original_schema_with_sharing_disabled() -> Result<()> {
+    let path = env::temp_dir().join(format!("horizon-{}.db", token()?));
+    let old = rusqlite::Connection::open(&path)?;
+    old.execute_batch(include_str!("schema.sql"))?;
+    old.execute("INSERT INTO organizations(name) VALUES('Lab')", [])?;
+    drop(old);
+    drop(Store::open(&path)?);
+    let db = rusqlite::Connection::open(&path)?;
+    assert_eq!(
+        db.query_row(
+            "SELECT sharing FROM organizations WHERE name='Lab'",
+            [],
+            |r| r.get::<_, i64>(0)
+        )?,
+        0
+    );
+    drop(db);
+    fs::remove_file(path)?;
+    Ok(())
+}
 
 fn registered(db: &mut Store, name: &str) -> String {
     db.execute(
@@ -32,6 +66,17 @@ fn organization_isolation_and_revocation() -> Result<()> {
         json!({"action":"member","role":"technician","name":"Ada"}),
     )?;
     let key = tech["credential"].as_str().unwrap();
+    let policy = json!({"action":"set_policy","control":false,"hybrid":true,"sharing":true});
+    assert!(call(&mut db, key, policy.clone()).is_err());
+    call(&mut db, &a, policy)?;
+    assert_eq!(
+        call(&mut db, &a, json!({"action":"policy"}))?[0]["sharing"],
+        1
+    );
+    assert_eq!(
+        call(&mut db, &b, json!({"action":"policy"}))?[0]["sharing"],
+        0
+    );
     let assignment = json!({"action":"assign","member":tech["id"],"group":group});
     assert!(call(&mut db, &b, assignment.clone()).is_err());
     call(&mut db, &a, assignment)?;
@@ -78,6 +123,56 @@ fn organization_isolation_and_revocation() -> Result<()> {
     Ok(())
 }
 #[test]
+fn moving_devices_and_changing_roles_withdraw_access() -> Result<()> {
+    let mut db = Store::open(":memory:")?;
+    let owner = registered(&mut db, "A");
+    let foreign = registered(&mut db, "B");
+    let mut call = |key: &str, v: Value| db.execute(key, "setup", &v);
+    let a = call(&owner, json!({"action":"group","name":"A"}))?["id"].clone();
+    let b = call(&owner, json!({"action":"group","name":"B"}))?["id"].clone();
+    let other = call(&foreign, json!({"action":"group","name":"C"}))?["id"].clone();
+    let tech = call(
+        &owner,
+        json!({"action":"member","role":"technician","name":"T"}),
+    )?;
+    let key = tech["credential"].as_str().unwrap();
+    let invite = call(&owner, json!({"action":"invite","group":a}))?;
+    let device = call(
+        invite["invitation"].as_str().unwrap(),
+        json!({"action":"enroll","name":"P"}),
+    )?;
+    call(
+        &owner,
+        json!({"action":"assign","member":tech["id"],"group":a}),
+    )?;
+    let req = json!({"action":"ticket","device":device["device"],"fingerprint":"fp"});
+    call(key, req.clone())?;
+    let move_to =
+        |group: Value| json!({"action":"move_device","device":device["device"],"group":group});
+    assert!(call(&owner, move_to(other)).is_err());
+    assert!(call(key, move_to(b.clone())).is_err());
+    call(&owner, move_to(b))?;
+    assert!(call(key, req).is_err());
+    assert_eq!(
+        call(&owner, json!({"action":"history"}))?[0]["state"],
+        "revoked"
+    );
+    let change = json!({"action":"change_role","member":tech["id"],"role":"auditor"});
+    assert!(call(key, change.clone()).is_err());
+    assert!(call(&foreign, change.clone()).is_err());
+    call(&owner, change)?;
+    assert_eq!(call(key, json!({"action":"profile"}))?["role"], "auditor");
+    assert_eq!(call(key, json!({"action":"assignments"}))?, json!([]));
+    let id = call(&owner, json!({"action":"profile"}))?["id"].clone();
+    assert!(call(
+        &owner,
+        json!({"action":"change_role","member":id,"role":"employee"})
+    )
+    .is_err());
+    Ok(())
+}
+
+#[test]
 fn migration_is_idempotent() -> Result<()> {
     let path = env::temp_dir().join(format!("horizon-{}.db", token()?));
     let mut db = Store::open(&path)?;
@@ -122,6 +217,7 @@ async fn managed_approval_and_live_revocation() -> Result<()> {
     let server = tokio::spawn(serve(api, relay, acceptor(&id, None, false)?, app, async {
         let _ = rx.await;
     }));
+    assert_eq!(owner.health().await?["status"], "ok");
     let registration = owner
         .call(json!({"action":"register","organization":"Tutorial","name":"Owner"}))
         .await?;
@@ -181,6 +277,16 @@ async fn managed_approval_and_live_revocation() -> Result<()> {
     assert_eq!(
         owner.call(json!({"action":"history"})).await?[0]["state"],
         "active"
+    );
+    // Managed hosts must filter disabled tools even when chat is allowed.
+    host.commands
+        .send(Message::Tool(Tool::Clipboard("blocked".into())))
+        .await?;
+    host.commands
+        .send(Message::Tool(Tool::Chat("allowed".into())))
+        .await?;
+    assert!(
+        matches!(timeout(HANDSHAKE,viewer.events.recv()).await?,Some(Event::Control(Message::Tool(Tool::Chat(text)))) if text=="allowed")
     );
     let mut remove = assignment;
     remove["action"] = json!("unassign");
@@ -263,6 +369,54 @@ async fn real_https_and_relay() -> Result<()> {
     host.commands.send(Message::View).await?;
     timeout(HANDSHAKE, viewer.remote.changed()).await??;
     assert_eq!(viewer.remote.borrow().as_ref().unwrap().width, 64);
+    for link in [
+        Message::View,
+        Message::Display {
+            width: 64,
+            height: 32,
+            control: true,
+            sharing: true,
+        },
+    ] {
+        let event = timeout(HANDSHAKE, viewer.events.recv()).await?;
+        match (link, event) {
+            (Message::View, Some(Event::Control(Message::View)))
+            | (
+                Message::Display { .. },
+                Some(Event::Control(Message::Display { sharing: true, .. })),
+            ) => {}
+            _ => panic!("expected approved viewer and tool capabilities"),
+        }
+    }
+    exchange(&mut host, &mut viewer, Tool::Chat("hello".into())).await?;
+    exchange(&mut viewer, &mut host, Tool::Clipboard("αβγ".into())).await?;
+    exchange(&mut viewer, &mut host, Tool::SnapshotRequest).await?;
+    exchange(&mut host, &mut viewer, Tool::SnapshotDecision(true)).await?;
+    let data = vec![0xff; 65537];
+    let (mut outgoing, offer) = Outgoing::offer(73, "test.bin".into(), data.clone())?;
+    let Tool::Offer { id, name, size } = exchange(&mut host, &mut viewer, offer).await? else {
+        unreachable!()
+    };
+    let mut incoming = Incoming::new(id, name, size)?;
+    let mut pull = incoming.accept()?;
+    loop {
+        let Tool::Pull { id, offset } = exchange(&mut viewer, &mut host, pull).await? else {
+            unreachable!()
+        };
+        let Some(chunk) = outgoing.pull(id, offset)? else {
+            break;
+        };
+        let Tool::Data {
+            id,
+            offset,
+            content,
+        } = exchange(&mut host, &mut viewer, chunk).await?
+        else {
+            unreachable!()
+        };
+        pull = incoming.data(id, offset, &content)?;
+    }
+    assert_eq!(incoming.complete(), Some(data.as_slice()));
     let input = Message::Input {
         epoch: 1,
         event: horizon::protocol::Input::Scroll(120),
@@ -284,6 +438,10 @@ async fn real_https_and_relay() -> Result<()> {
             break;
         }
     }
+    viewer
+        .commands
+        .send(Message::Tool(Tool::Chat("blocked during control".into())))
+        .await?;
     viewer.commands.send(input.clone()).await?;
     assert!(matches!(
         timeout(HANDSHAKE, host.events.recv()).await?,
@@ -301,12 +459,23 @@ async fn real_https_and_relay() -> Result<()> {
         Some(Event::Control(Message::AskControl))
     ));
     host.commands.send(Message::Pause).await?;
+    host.commands
+        .send(Message::Tool(Tool::Chat("blocked when paused".into())))
+        .await?;
     timeout(HANDSHAKE, viewer.remote.changed()).await??;
     assert!(viewer.remote.borrow().is_none());
     host.commands.send(Message::View).await?;
     host.source.send_replace(Some((pixels, profile)));
     timeout(HANDSHAKE, viewer.remote.changed()).await??;
     assert_eq!(viewer.stats.borrow().sequence, 2);
+    assert!(matches!(
+        timeout(HANDSHAKE, viewer.events.recv()).await?,
+        Some(Event::Control(Message::Pause))
+    ));
+    assert!(matches!(
+        timeout(HANDSHAKE, viewer.events.recv()).await?,
+        Some(Event::Control(Message::View))
+    ));
     host.commands.send(Message::End).await?;
     timeout(HANDSHAKE, async {
         while metrics.active.load(Relaxed) != 0 {

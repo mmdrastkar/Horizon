@@ -51,8 +51,16 @@ impl Store {
                 tx.execute_batch(include_str!("schema.sql"))?;
                 tx.commit()?;
             }
-            1 => {}
+            1 | 2 => {}
             _ => bail!("unknown database version"),
+        }
+        if version < 2 {
+            let tx = db.transaction()?;
+            tx.execute_batch(
+                "ALTER TABLE organizations ADD COLUMN sharing INTEGER NOT NULL DEFAULT 0;
+                              PRAGMA user_version=2;",
+            )?;
+            tx.commit()?;
         }
         Ok(Self(db))
     }
@@ -111,6 +119,9 @@ fn member_action(tx: &Transaction, digest: &str, action: &str, v: &Value) -> Res
     )?;
     let actor = format!("member {member}");
     let admin = role == "admin" || role == "owner";
+    if action == "profile" {
+        return Ok(json!({"id":member,"organization":org,"role":role}));
+    }
     if action == "devices" {
         if role == "technician" {
             let mut stmt=tx.prepare("SELECT d.id,d.name,d.team FROM devices d JOIN assignments a ON a.team=d.team AND a.org=d.org WHERE d.org=? AND d.active=1 AND a.member=? LIMIT 200")?;
@@ -138,7 +149,7 @@ fn member_action(tx: &Transaction, digest: &str, action: &str, v: &Value) -> Res
         "audit"=>return list(tx,org,"SELECT json_object('at',at,'actor',actor,'action',action,'id',entity) FROM audit WHERE org=? ORDER BY id DESC LIMIT 200"),
         "history"=>return list(tx,org,"SELECT json_object('session',id,'device',device,'technician',member,'created',created,'state',state,'ended',ended) FROM sessions WHERE org=? ORDER BY id DESC LIMIT 200"),
         "assignments"=>return list(tx,org,"SELECT json_object('member',member,'group',team) FROM assignments WHERE org=? LIMIT 200"),
-        "policy"=>return list(tx,org,"SELECT json_object('hybrid',hybrid,'control',control) FROM organizations WHERE id=?"),
+        "policy"=>return list(tx,org,"SELECT json_object('hybrid',hybrid,'control',control,'sharing',sharing) FROM organizations WHERE id=?"),
         _=>ensure!(admin,"read only")
     }
     let mut result = json!({"ok":true});
@@ -157,6 +168,29 @@ fn member_action(tx: &Transaction, digest: &str, action: &str, v: &Value) -> Res
             )?;
             result = json!({"id":tx.last_insert_rowid(),"credential":key});
             tx.last_insert_rowid()
+        }
+        "change_role" => {
+            ensure!(role == "owner", "owner required");
+            let id = number(v, "member")?;
+            let next = field(v, "role")?;
+            ensure!(
+                matches!(next, "admin" | "technician" | "employee" | "auditor"),
+                "invalid role"
+            );
+            ensure!(tx.execute("UPDATE members SET role=? WHERE org=? AND id=? AND active=1 AND role!='owner' AND role!=?",params![next,org,id,next])?==1,"protected or unchanged member");
+            tx.execute(
+                "DELETE FROM assignments WHERE org=? AND member=?",
+                [org, id],
+            )?;
+            tx.execute("UPDATE sessions SET state='revoked',ended=?,ticket=NULL WHERE org=? AND member=? AND ended IS NULL",[now(),org,id])?;
+            id
+        }
+        "move_device" => {
+            let id = number(v, "device")?;
+            let group = number(v, "group")?;
+            ensure!(tx.execute("UPDATE devices SET team=? WHERE org=? AND id=? AND active=1 AND team!=? AND EXISTS(SELECT 1 FROM groups WHERE id=? AND org=?)",[group,org,id,group,group,org])?==1,"device or group unavailable");
+            tx.execute("UPDATE sessions SET state='revoked',ended=?,ticket=NULL WHERE org=? AND device=? AND ended IS NULL",[now(),org,id])?;
+            id
         }
         "group" => {
             tx.execute(
@@ -216,10 +250,11 @@ fn member_action(tx: &Transaction, digest: &str, action: &str, v: &Value) -> Res
         "set_policy" => {
             ensure!(role == "owner", "owner required");
             tx.execute(
-                "UPDATE organizations SET hybrid=?,control=? WHERE id=?",
+                "UPDATE organizations SET hybrid=?,control=?,sharing=? WHERE id=?",
                 params![
                     v["hybrid"].as_bool().context("hybrid")?,
                     v["control"].as_bool().context("control")?,
+                    v["sharing"].as_bool().unwrap_or(false),
                     org
                 ],
             )?;
@@ -231,7 +266,7 @@ fn member_action(tx: &Transaction, digest: &str, action: &str, v: &Value) -> Res
     Ok(result)
 }
 fn device_action(tx: &Transaction, digest: &str, action: &str, v: &Value) -> Result<Value> {
-    let (device,org,hybrid,control):(i64,i64,bool,bool)=tx.query_row("SELECT d.id,d.org,o.hybrid,o.control FROM devices d JOIN organizations o ON o.id=d.org WHERE d.digest=? AND d.active=1",[digest],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?)))?;
+    let (device,org,hybrid,control,sharing):(i64,i64,bool,bool,bool)=tx.query_row("SELECT d.id,d.org,o.hybrid,o.control,o.sharing FROM devices d JOIN organizations o ON o.id=d.org WHERE d.digest=? AND d.active=1",[digest],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?)))?;
     let id = if action == "verify" {
         let ticket = hash(field(v, "ticket")?);
         tx.query_row("UPDATE sessions SET ticket=NULL,state='pending',expires=? WHERE org=? AND device=? AND ticket=? AND fingerprint=? AND expires>? AND ended IS NULL RETURNING id",params![now()+90,org,device,ticket,field(v,"fingerprint")?,now()],|r|r.get(0))?
@@ -259,7 +294,7 @@ fn device_action(tx: &Transaction, digest: &str, action: &str, v: &Value) -> Res
     if action != "check" {
         event(tx, org, &format!("device {device}"), action, id)?;
     }
-    Ok(json!({"technician":name,"session":id,"hybrid":hybrid,"control":control}))
+    Ok(json!({"technician":name,"session":id,"hybrid":hybrid,"control":control,"sharing":sharing}))
 }
 
 #[cfg(test)]
