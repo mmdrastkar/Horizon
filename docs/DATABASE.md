@@ -1,10 +1,10 @@
 # Storage and migrations
 
-The authoritative schema is [schema.sql](../server/src/schema.sql). The diagram is in [architecture](../ARCHITECTURE.md). The server is the sole database owner. It dispatches blocking SQLite work off the network worker threads, serializes operations with a mutex and commits each logical operation and its audit event in one transaction.
+The database starts with [schema.sql](../server/src/schema.sql) and is upgraded by [Store::open](../server/src/storage.rs). The diagram is in [architecture](../ARCHITECTURE.md). The server is the sole database owner. It dispatches blocking SQLite work off the network worker threads, serializes operations with a mutex and commits each logical operation and its audit event in one transaction.
 
 | Record | Meaning and constraints |
 |---|---|
-| organizations | Unique organization name and hybrid/control policy. Defaults permit local control approval and automatic exchange |
+| organizations | Unique organization name and hybrid, control and sharing policy. Defaults permit local control approval and automatic exchange |
 | members | Unique name per organization, role, active flag and unique digest |
 | groups | Named collections within one organization |
 | devices | One group per device, unique name per organization, device credential digest and active flag |
@@ -21,6 +21,6 @@ A ticket starts a requested row. Device verification consumes its digest and set
 
 ## Migration and recovery
 
-On open the store enables foreign keys, a two-second busy timeout and WAL mode. Version zero executes the initial schema in one transaction and sets user_version to 1. Version one reopens unchanged. Unknown versions fail closed. Reopening and future-version refusal are tested. Before a version upgrade stop the service, back up the entire protected data directory and test recovery on an isolated copy. Add a migration transaction for each supported version with fixture tests before updating the version. Do not discard a database to resolve an unknown version.
+On open the store enables foreign keys, a two-second busy timeout and WAL mode. Version zero executes the initial schema in one transaction and sets user_version to 1. Version one upgrades transactionally to version two, adding the sharing flag with a disabled default for existing and new organizations. Version two reopens unchanged. Unknown versions fail closed. Reopening and future-version refusal are tested. Before a version upgrade stop the service, back up the entire protected data directory and test recovery on an isolated copy. Add a migration transaction for each supported version with fixture tests before updating the version. Do not discard a database to resolve an unknown version.
 
 Move to PostgreSQL once concurrent writers, reporting or independent service replicas require it. First isolate the Store command interface and move authorization into separately testable domain functions. Preserve tenant checks, translate SQLite JSON projections and parameter syntax, and implement transactional ticket consumption with row locks. Verify record counts, foreign keys, revocations and recovery before switching writers. PostgreSQL is a future migration.

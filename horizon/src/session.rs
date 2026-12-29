@@ -1,5 +1,6 @@
 //! One task per connection. Read futures live across writes, so a partially
 //! received message is never discarded by a timer or UI command.
+mod vnc;
 use crate::{
     api::Service,
     protocol::{read, send, Message},
@@ -25,6 +26,12 @@ use tokio::{
 
 pub enum Event {
     Invitation(String),
+    VncInvitation {
+        secret: String,
+        address: String,
+        certificate: Vec<u8>,
+        fingerprint: String,
+    },
     Peer {
         fingerprint: String,
         local: String,
@@ -69,6 +76,12 @@ pub struct Config {
 }
 impl Link {
     pub fn start(config: Config, invitation: Option<String>) -> Self {
+        Self::launch(config, invitation, false)
+    }
+    pub fn vnc_host(config: Config) -> Self {
+        Self::launch(config, None, true)
+    }
+    fn launch(config: Config, invitation: Option<String>, vnc: bool) -> Self {
         let (commands, rx) = mpsc::channel(64);
         let (tx, events) = mpsc::channel(64);
         let (source, raw) = watch::channel(None);
@@ -85,7 +98,11 @@ impl Link {
                 remote: images,
                 stats: metrics,
             };
-            let result = worker.run(config, invitation).await;
+            let result = if vnc {
+                worker.vnc(config).await
+            } else {
+                worker.run(config, invitation).await
+            };
             worker.disconnected.store(true, Ordering::Release);
             let message = match result {
                 Ok(()) => "Disconnected".into(),

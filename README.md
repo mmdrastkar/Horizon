@@ -8,7 +8,19 @@ For Windows x64, run **Horizon-Setup-0.2.0-x64.exe** and open **Horizon** from S
 
 Attended support in Rust for a university demonstration. One desktop executable can share a selected screen or join as a viewer. A second, optional executable runs HTTPS organization management and a relay. Direct pairing works with both servers off.
 
-**Verified platform** — 64-bit Windows GNU. Linux and macOS contain viewer and view-only host implementations awaiting native builds and testing. Windows supports optional approved control for explicitly selected physical displays. This prototype needs further security and operational review before public deployment.
+**Verified platform** — 64-bit Windows GNU. Linux and macOS have viewer and view-only host code. Native desktop sessions on those systems still need hands-on validation. Windows supports optional approved control for explicitly selected physical displays. This prototype needs further security and operational review before public deployment.
+
+## What's in 0.2.0
+
+Upgrade **both desktops** before pairing. Session protocol 2 rejects old invitations. Stop the optional server, back up its data folder and update it before using company features.
+
+- Chat in a view-only session, share selected text, or offer one file at a time up to 4 MiB. Each receiver decides what to copy or save.
+- Ask the host before saving a screenshot. A Windows host can draft a local troubleshooting report and edit it before sending.
+- Offer an experimental view-only VNC session on a private LAN to a compatible VeNCrypt viewer. See [requirements](docs/USER-GUIDE.md#experimental-vnc-host).
+- Send a wake packet to a known device on the local network from Settings.
+- Check service health, change member roles, move devices and set an organization sharing policy. The Windows installer includes an optional manual-start server.
+
+See the [session tools walkthrough](docs/USER-GUIDE.md#session-tools) and [remaining work](TASKS.md). This preview requires a person at the host.
 
 ## Run from the workspace root
 

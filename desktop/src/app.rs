@@ -1,6 +1,8 @@
 mod controls;
 mod curve;
 mod design;
+#[cfg(windows)]
+mod diagnostics;
 mod tools;
 mod wake;
 use design::action;
@@ -50,6 +52,7 @@ pub struct Desktop {
     profile: Profile,
     address: String,
     relay: bool,
+    vnc: bool,
     relay_certificate: String,
     strict: bool,
     dark: bool,
@@ -89,6 +92,7 @@ impl Default for Desktop {
             profile: Profile::BALANCED,
             address: "127.0.0.1:7420".into(),
             relay: false,
+            vnc: false,
             relay_certificate: String::new(),
             strict: false,
             dark: true,
@@ -171,6 +175,7 @@ impl Desktop {
         self.fps = 0.0;
         self.rate = 0.0;
         self.show_details = false;
+        self.vnc = false;
         ctx.request_repaint();
     }
     fn start(&mut self) {
@@ -193,10 +198,14 @@ impl Desktop {
             self.error = "Paste the relay server certificate first.".into();
             return;
         }
-        self.link = Some(Link::start(
-            config,
-            (self.page == Page::Viewer).then(|| std::mem::take(&mut self.invitation)),
-        ));
+        self.link = Some(if self.vnc && self.page == Page::Host {
+            Link::vnc_host(config)
+        } else {
+            Link::start(
+                config,
+                (self.page == Page::Viewer).then(|| std::mem::take(&mut self.invitation)),
+            )
+        });
         self.gate.state = State::Connecting;
         self.since = Instant::now();
         self.measured = self.since;
@@ -295,6 +304,16 @@ impl Desktop {
             };
             match event {
                 Event::Invitation(code) => self.invitation = code,
+                Event::VncInvitation {
+                    secret,
+                    address,
+                    fingerprint,
+                    ..
+                } => {
+                    self.invitation = secret;
+                    self.address = address;
+                    self.security=format!("Verify certificate SHA-256 before pasting the one-time password • {fingerprint}");
+                }
                 Event::Peer {
                     fingerprint,
                     local,
@@ -307,6 +326,7 @@ impl Desktop {
                     self.security = format!("This device  {local}\n{security}");
                     self.peer = match technician {
                         Some(name) => format!("Verified technician {name}  ·  {fingerprint}"),
+                        None if self.vnc => format!("VNC viewer at {fingerprint} • view only"),
                         None => format!("Peer key  {fingerprint}"),
                     };
                     self.control_allowed = control && self.controller.available();
@@ -402,6 +422,14 @@ impl Desktop {
         );
         if self.relay {
             field(ui, "Server certificate", &mut self.relay_certificate, false);
+        }
+        if self.company.enabled || self.relay || self.page != Page::Host {
+            self.vnc = false;
+        } else {
+            ui.checkbox(&mut self.vnc, "VNC viewer compatibility • LAN, view only");
+            if self.vnc {
+                ui.label("Use a private IPv4 address. Requires RFB 3.8, VeNCrypt X509Plain and TLS 1.3. Keep the session short. Raw video uses more bandwidth.");
+            }
         }
         if self.company.enabled {
             ui.strong(format!(
@@ -594,11 +622,22 @@ impl Desktop {
             });
         } else if !self.invitation.is_empty() {
             ui.horizontal_wrapped(|ui| {
-                if action(ui, "Copy invitation") {
+                if action(
+                    ui,
+                    if self.vnc {
+                        "Copy VNC password"
+                    } else {
+                        "Copy invitation"
+                    },
+                ) {
                     ctx.copy_text(self.invitation.clone())
                 }
                 ui.label(format!("{}  ·  Single use, 5 minutes", self.address));
             });
+            if self.vnc {
+                ui.strong("VNC username: horizon • use the invitation password only");
+                ui.label(&self.security);
+            }
         }
         if self.show_details || self.gate.state == State::PendingApproval {
             ui.label(&self.peer);
@@ -614,7 +653,7 @@ impl Desktop {
                         self.end(ctx, None);
                     }
                 });
-            } else if self.gate.streaming() {
+            } else if self.gate.streaming() && !self.vnc {
                 ui.horizontal_wrapped(|ui| {
                     if ui.button("Pause").clicked() {
                         self.restrict(ctx, true);
@@ -649,7 +688,7 @@ impl Desktop {
                 self.send(ctx, Message::AskControl);
             }
         }
-        if self.gate.state == State::ViewOnly {
+        if self.gate.state == State::ViewOnly && !self.vnc {
             self.tool_panel(ui, ctx);
         }
         ui.horizontal_wrapped(|ui| {
@@ -666,13 +705,17 @@ impl Desktop {
             }
             if let Some(link) = &self.link {
                 let stats = link.stats.borrow();
-                ui.label(format!(
-                    "{:.2} Mbps  ·  {} ms RTT  ·  {:.1} ms JPEG  ·  #{}",
-                    self.rate,
-                    stats.rtt_ms,
-                    stats.encode_us as f32 / 1000.0,
-                    stats.sequence
-                ));
+                if self.vnc {
+                    ui.label(format!("VNC • {:.2} Mbps • #{}", self.rate, stats.sequence));
+                } else {
+                    ui.label(format!(
+                        "{:.2} Mbps  ·  {} ms RTT  ·  {:.1} ms JPEG  ·  #{}",
+                        self.rate,
+                        stats.rtt_ms,
+                        stats.encode_us as f32 / 1000.0,
+                        stats.sequence
+                    ));
+                }
             }
         });
         let (rect, _) = ui.allocate_exact_size(

@@ -28,11 +28,14 @@ A response might be `{"id":3}`. IDs are positive integers. Names are trimmed, no
 | assign, unassign | Owner or admin | group, member | Associate technician to group or revoke that assignment |
 | remove | Owner or admin | device | Disable device and revoke sessions |
 | revoke | Owner or admin | member | Disable member and revoke sessions. Only owner can disable an admin. Owner protected |
-| set_policy | Owner | hybrid, control as booleans | Require hybrid exchange and permit or forbid control approval |
+| profile | Any active member | None | Return member ID, organization ID and current role |
+| change_role | Owner | member, role | Change an active non-owner's role, clear assignments and revoke open sessions |
+| move_device | Owner or admin | device, group | Move an active device within this organization and revoke its sessions |
+| set_policy | Owner | hybrid, control, sharing as booleans | Require hybrid exchange, permit control approval and permit file, snapshot and clipboard tools. Omitted sharing defaults to false |
 | devices | Owner, admin, auditor, technician | None | Technician sees active assigned devices only |
 | members, assignments, groups, history, audit, policy | Owner, admin, auditor | None | Organization reports. SQLite flags are integers in policy reports |
 | ticket | Technician | device, fingerprint | ticket valid for 120 seconds for assigned active device |
-| verify | Enrolled device | ticket, fingerprint | Atomically consume ticket and return technician, session, hybrid and control |
+| verify | Enrolled device | ticket, fingerprint | Atomically consume ticket and return technician, session, hybrid, control and sharing |
 | approved | Enrolled device | session | Mark active after local host approval |
 | check | Enrolled device | session | Repeat identity, assignment and policy check |
 | finish | Enrolled device | session | Mark ended |

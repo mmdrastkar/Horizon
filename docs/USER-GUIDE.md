@@ -6,6 +6,30 @@ Use two trusted endpoints and a clean test desktop. Close private material and t
 
 **Settings** selects the theme and a profile before capture. Balanced is 720p at 10 FPS and JPEG quality 72. Low caps at 480p/6/45 and High at 1080p/15/88. To customize, adjust height, FPS and quality. The changed-region switch is useful for mostly static screens. The preview uses the source resolution. The viewer receives an aspect-preserving scaled image.
 
+## Session tools
+
+Both users need Horizon 0.2.0 and a fresh invitation. After **Allow viewing**, keep the session in view-only mode and open **Session tools**. A new message marks the button. Pausing, granting control or ending the session clears the draft, messages, staged files, outstanding transfers and snapshot permissions. Saved files and the system clipboard persist.
+
+1. Type a message and choose **Send chat**. Each side keeps up to 50 messages for the current view-only session. Text is limited to 1,800 UTF-8 bytes per message.
+2. For clipboard text, paste into the draft, review it and select **Share text**. The peer can choose **Copy to clipboard**. Horizon never monitors the clipboard. Avoid secrets and avoid pasting untrusted text into a command prompt.
+3. Drop a single local file onto the open panel. Verify the selection, then click **Offer file**. The receiver sees its display name and byte count. **Accept into memory** starts reception. **Discard** cancels. When complete, **Save as .download** writes a new file in the user's home folder under Downloads/Horizon. Files must be nonempty and no larger than 4 MiB. Check the source and contents before renaming or opening a file. Horizon never launches it.
+4. The viewer chooses **Request screenshot**. After **Allow once**, choose **Save screenshot** for one JPEG of the current scaled frame in Downloads/Horizon. The host can save a frame directly. A declined request saves nothing.
+5. On Windows, a host with an empty draft can choose **Draft local Windows report**. Review the build, membership category and Print Spooler, Windows Time and DNS Client states. Edit or delete the draft before choosing **Send chat**. If the entire desktop is being shared, any text visible in the draft may already be visible to the viewer.
+
+For managed hosts, the owner must enable sharing under **Organization → Manage accounts, devices and policy → set_policy** before the session to use file, clipboard, snapshot or report controls. The owner can use **change_role** with a member ID. Administrators can use **move_device** with a target device ID and group ID. Check **profile** for your current role and **health** for relay counts.
+
+## Experimental VNC host
+
+For a personal session on a trusted LAN, select **Get help → Direct LAN**, enter a specific private IPv4 address and port, and enable **VNC viewer compatibility**. Select the display, then create an invitation. Keep Horizon visible.
+
+Use a viewer supporting RFB 3.8, VeNCrypt 0.2, X509Plain, TLS 1.3 and 32-bit full colour. Use the address and explicit port shown, a view-only client setting, and disabled clipboard synchronization. Verify the temporary certificate's SHA-256 fingerprint through an independent trusted channel before entering the user name **horizon** and the copied disposable password. Never enter an operating system password. If the certificate cannot be verified, stop and use a native Horizon viewer.
+
+Only the first connection can try the invitation. After verifying the intended viewer, the host must choose **Allow viewing**. Choose **Stop sharing** to end the session. A viewer can retain previously received pixels. This mode has no control, chat, file transfer, pause, relay, organization policies or dynamic resizing. Use the low bandwidth profile and a fast LAN since VNC uses uncompressed pixels. A change in dimensions requires a fresh invitation.
+
+## Wake-on-LAN
+
+Open **Settings → Wake-on-LAN**. Verify the authorized machine's Ethernet MAC address and send one local broadcast. Firmware, adapter settings and the LAN must permit wake. A successful send cannot confirm power-on. Starting a Horizon session still requires the person at that computer to approve it.
+
 ## University demo
 
 - [ ] Start one desktop. Point out the two roles, theme switch, quality controls and optional hybrid requirement.

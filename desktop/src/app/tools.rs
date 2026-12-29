@@ -292,7 +292,7 @@ impl Desktop {
                 egui::ScrollArea::vertical()
                     .id_salt("chat")
                     .stick_to_bottom(true)
-                    .max_height(height - 68.)
+                    .max_height(height - 91.)
                     .show(left, |ui| {
                         if t.messages.is_empty() {
                             ui.weak("Chat • paste only text you intend to share");
@@ -309,9 +309,17 @@ impl Desktop {
                             }
                         }
                     });
+                #[cfg(windows)]
+                if host
+                    && t.sharing
+                    && t.draft.is_empty()
+                    && left.small_button("Draft local Windows report").clicked()
+                {
+                    t.draft = super::diagnostics::report();
+                }
                 left.add(
                     egui::TextEdit::multiline(&mut t.draft)
-                        .desired_rows(1)
+                        .desired_rows(2)
                         .desired_width(f32::INFINITY)
                         .char_limit(1800),
                 );

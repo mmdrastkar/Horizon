@@ -42,7 +42,10 @@ pub struct Identity {
 }
 impl Identity {
     pub fn new() -> Result<Self> {
-        let generated = rcgen::generate_simple_self_signed(vec![DOMAIN.to_owned()])?;
+        Self::for_host(DOMAIN.to_owned())
+    }
+    pub(crate) fn for_host(host: String) -> Result<Self> {
+        let generated = rcgen::generate_simple_self_signed(vec![host])?;
         Ok(Self {
             cert: generated.cert.der().to_vec(),
             key: generated.signing_key.serialize_der().into(),

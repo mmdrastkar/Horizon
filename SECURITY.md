@@ -2,7 +2,15 @@
 
 This is an attended university prototype. Run it on trusted test machines. There is no unattended access, service installation on the employee desktop, persistence of desktop keys, automatic approval or reconnect with old permissions.
 
-## What each check establishes
+## Session tools and trust
+
+Chat, file contents and clipboard text share the authenticated screen channel. The relay still observes sizes and timing. Received files stay in memory until explicitly saved under a generated name and are never executed. Treat all peer content as untrusted. A .download extension is no guarantee of safety. A clipboard copy may enter OS clipboard history.
+
+Screenshot consent governs the built-in save command. A viewer who can see a frame can record it outside Horizon. A sharing policy cannot prevent someone typing information into chat or showing it on screen. Grant control only to a trusted person. The tools panel is unavailable while a control grant is active.
+
+The experimental VNC listener uses separate server-authenticated TLS. Verify its certificate fingerprint before submitting the one-use password. It is limited to private IPv4 or loopback, one attempt and local approval. It cannot be used in managed mode. Enabling it exposes a temporary listener to the selected network. No native Horizon viewer identity or company authorization is established on that connection.
+
+## What each native Horizon check establishes
 
 - **Service authentication** uses the configured DER certificate as a trust anchor, the fixed application DNS name `horizon.invalid` and an exact peer certificate check. Obtain the pin independently from the operator. A reachable address alone confers no trust.
 - **Endpoint authentication** uses separate ephemeral identities for each invitation. The host certificate is pinned by the invitation. The viewer proves ownership of its offered key through client TLS authentication and proves possession of a random, expiring one-use secret inside TLS. Compare the local and peer SHA-256 fingerprints out of band. A personal invitation establishes key possession. It cannot identify a human by itself.

@@ -1,6 +1,14 @@
 # Verification record
 
-## Executed in the Windows workspace
+## Horizon 0.2.0
+
+On Windows x64 GNU, `cargo test --workspace --release --locked --offline` passed 30 tests (8 desktop, 13 core and 9 server). Formatting and Clippy with warnings denied passed. Tests include session panel rendering, bounded local reports and file saves, Wake-on-LAN packet construction, JPEG snapshot decoding, malformed chunks, explicit acceptance, managed sharing restrictions, schema migration, role changes, device moves, and a real loopback TLS relay transfer of 65,537 synthetic bytes. The VNC tests use an in-process protocol peer to check approval, rejection of insecure negotiation, ignored pointer events and raw region output. No independent VNC client was tested.
+
+The four-pair loopback lab delivered 240 synthetic frames over six seconds with four clean completions and zero relay errors. This is a short local test. Physical wake, WAN operation, third-party viewer compatibility, and two-person use of the new session controls still need independent trials.
+
+The final unsigned x64 installer was exercised in a fresh temporary folder. The desktop-only installation matched the release executable, opened a responsive Horizon window and contained no server. Adding the optional component installed the expected server binary and guide. The packaged server returned a healthy response to a pinned HTTPS probe on loopback and shut down via its console. Uninstall removed both executables and the test registration.
+
+## Earlier Windows workspace checks (0.1.0)
 
 The available stable toolchain was Rust 1.100.1 for x86_64-pc-windows-gnu. This workspace built on Windows with native development tools. The earlier local preview was kept and extended. The [historical record](FIRST-MILESTONE.md) describes its own checks.
 
@@ -43,4 +51,4 @@ The available stable toolchain was Rust 1.100.1 for x86_64-pc-windows-gnu. This 
 | macOS Intel and Apple Silicon | Build, recording prompt and denial, ScreenCaptureKit, Retina scale, viewer and reconnect |
 | Independent relay and network | WAN and constrained links, latency distribution, long-duration memory/handle tests, connection churn and security assessment |
 
-There was no second authorized device, running isolated test VM, usable Linux desktop or macOS system available. No public deployment or external distribution was performed.
+There was no second authorized device, running isolated test VM, usable Linux desktop or macOS system available. No public relay was deployed.
